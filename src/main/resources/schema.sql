@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS expense (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    category VARCHAR(40) NOT NULL,
+    amount DECIMAL(12,2) NOT NULL CHECK (amount > 0),
+    spent_on DATE NOT NULL
+);
