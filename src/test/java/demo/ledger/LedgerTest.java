@@ -1,5 +1,6 @@
 package demo.ledger;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -64,5 +65,33 @@ class LedgerTest {
     void rejectsBrokenJson() throws Exception {
         submit("{").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("INVALID_BODY"));
+    }
+
+    @Test
+    void summaryIncludesEveryMatchingPage() throws Exception {
+        for (String row : List.of("Food 10.10 02", "food 0.20 02", "transit 2.00 02", "food 50.00 01")) {
+            var fields = row.split(" ");
+            submit("""
+                {"category":"%s","amount":%s,"spentOn":"2026-01-%s"}
+                """.formatted((Object[]) fields)).andExpect(status().isCreated());
+        }
+        String query = "?category=FOOD&from=2026-01-02&to=2026-01-02&size=1&page=1";
+        api.perform(get("/expenses/dashboard" + query)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.total").value("10.30"))
+            .andExpect(jsonPath("$.count").value(2))
+            .andExpect(jsonPath("$.rows.length()").value(1))
+            .andExpect(jsonPath("$.rows[0].amount").value("10.10"))
+            .andExpect(jsonPath("$.groups[0].total").value("10.30"));
+        api.perform(get("/expenses" + query)).andExpect(jsonPath("$[0].amount").value(10.1));
+        api.perform(get("/expenses/summary" + query)).andExpect(jsonPath("$[0].total").value(10.3));
+        api.perform(get("/expenses/dashboard?page=99")).andExpect(jsonPath("$.rows").isEmpty())
+            .andExpect(jsonPath("$.total").value("62.30"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"size=101", "size=0", "page=-1", "page=oops", "category=123",
+        "from=2026-02-30", "from=2026-02-02&to=2026-01-01"})
+    void rejectsInvalidFilters(String query) throws Exception {
+        api.perform(get("/expenses/dashboard?" + query)).andExpect(status().isBadRequest());
     }
 }
