@@ -22,4 +22,10 @@ class InputErrors {
     Failure unreadable() {
         return new Failure("INVALID_BODY", List.of());
     }
+
+    @ExceptionHandler({LedgerController.BadFilter.class, org.springframework.beans.BeanInstantiationException.class})
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    Failure filter() {
+        return new Failure("INVALID_FILTER", List.of());
+    }
 }
